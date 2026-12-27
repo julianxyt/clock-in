@@ -51,6 +51,8 @@ main { max-width: 44rem; margin: auto; padding: 1.5rem 1rem calc(3rem + env(safe
 .week button { width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: var(--white); font-size: 1.4rem; line-height: 1; }
 .week button:disabled { visibility: hidden; }
 
+.install { background: var(--white); border-left: 6px solid var(--hivis); padding: 1rem; margin-bottom: 1.5rem; }
+.install h2 { font-size: 1.1rem; line-height: 1.3; margin-bottom: .25rem; }
 .rows { background: var(--white); border-radius: .5rem; margin-bottom: 1rem; }
 .rows > li + li { border-top: 1px solid var(--steel); }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; width: 100%; padding: .85rem 1rem; text-align: left; background: none; border: 0; }

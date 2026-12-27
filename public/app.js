@@ -81,6 +81,11 @@ function shiftRow(s) {
 }
 
 // ---- clock ----
+// In a browser tab the hours are easier to lose, and on iPhone the home screen app can't see them.
+const installed = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches || !matchMedia('(pointer: coarse)').matches;
+const INSTALL = `<div class="install"><h2>Add this to your home screen before you clock in</h2>
+  <p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu, then tap Add to Home screen.'}
+  Always open it from there, or your hours could be lost.</p></div>`;
 function drawElapsed() {
   const el = $('.elapsed', app), open = state && store.openShift(state);
   if (!el || !open) return;
@@ -98,7 +103,7 @@ function clock() {
       <button class="press">${open ? 'Clock out' : 'Clock in'}</button>
       ${open && Date.now() - open.start > 14 * 3600000 ? '<div class="forgot"><p>That’s a long shift. Did you forget to clock out?</p><button class="btn" data-forgot>Set the time I finished</button></div>' : ''}
     </div></section>
-    <main><div class="week"><button data-week="-1" aria-label="Previous week">‹</button>
+    <main>${installed() ? '' : INSTALL}<div class="week"><button data-week="-1" aria-label="Previous week">‹</button>
       <div><h2>${weekName()}</h2><p>${hours(shifts.reduce((t, s) => t + store.minutes(s), 0))}</p></div>
       <button data-week="1" aria-label="Next week" ${week === 0 ? 'disabled' : ''}>›</button></div>
       <ul class="rows">${shifts.map(shiftRow).join('') || '<li class="empty">No shifts this week. Clock in, or add one you missed.</li>'}</ul>
