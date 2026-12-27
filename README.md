@@ -3,7 +3,7 @@
 A phone app for clocking in and out. Everything stays on the worker's phone: no server, no accounts, no running cost.
 It opens and works with no signal once it has been installed.
 
-- Clock in and out with one button, and see hours and minutes for each week.
+- Clock in and out with one button, and see a live total for today and a total for each day.
 - Give a shift a title by typing or tapping the mic.
 - Fix a shift, add a missed one or remove one. Changing hours needs a reason and goes in the edit log.
 

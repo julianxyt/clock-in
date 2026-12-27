@@ -8,7 +8,7 @@ const app = $('#app'), sheet = $('#sheet'), notice = $('#notice');
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-let state, view = 'home', week = 0, draft = '', noticeTimer, lastPunch = 0;
+let state, showDays = 14, drawnDay = '', draft = '', noticeTimer, lastPunch = 0;
 
 function say(message, bad = false) {
   notice.className = bad ? 'bad' : '';
@@ -44,19 +44,7 @@ function span({ start, end }, tz) {
   const a = toLocal(start, tz), z = end === null ? null : toLocal(end, tz);
   return `${day(a)}, ${time(a)}${!z ? ', still going' : ` to ${a.slice(0, 10) === z.slice(0, 10) ? '' : day(z) + ', '}${time(z)}`}`;
 }
-function weekDates() {
-  const t = new Date(), d = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()));
-  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7 + week * 7);
-  const end = new Date(d); end.setUTCDate(end.getUTCDate() + 6);
-  return [iso(d), iso(end)];
-}
-// Show the week a shift belongs to, so one added for last week doesn't seem to vanish.
-function goToWeekOf(date) {
-  week = 0;
-  week = Math.min(0, Math.floor((Date.parse(date) - Date.parse(weekDates()[0])) / (7 * 86400000)));
-}
-const weekName = () => week === 0 ? 'This week' : week === -1 ? 'Last week'
-  : weekDates().map(d => fmt(d, { day: 'numeric', month: 'short' })).join(' to ');
+const today = () => toLocal(Date.now(), zone()).slice(0, 10);
 
 // ---- the title box, with a mic where the phone supports it ----
 const titleBox = (value, label, id = 'title') => `<div class="title"><label for="${id}">${label}</label>
@@ -70,17 +58,10 @@ function wireTitle(root, changed = () => {}) {
   return input;
 }
 
-const bar = () => `<nav class="bar"><div>
-  <button data-view="home" ${view === 'home' ? 'aria-current="page"' : ''}>Clock</button>
-  <button data-view="log" ${view === 'log' ? 'aria-current="page"' : ''}>Edit log</button></div></nav>`;
-function wireBar() {
-  app.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => { view = b.dataset.view; render(); }; });
-}
 function shiftRow(s) {
   const a = toLocal(s.start, s.tz), z = s.end === null ? null : toLocal(s.end, s.tz);
   return `<li><button class="row" data-shift="${s.id}">
-    <strong>${day(a)}</strong><span class="amount">${z ? hours(store.minutes(s)) : '<span class="on-now">On now</span>'}</span>
-    ${s.title ? `<span class="what">${esc(s.title)}</span>` : ''}
+    <strong>${esc(s.title) || 'Untitled shift'}</strong><span class="amount">${z ? hours(store.minutes(s)) : '<span class="on-now">On now</span>'}</span>
     <span class="sub">${time(a)}${z ? ` to ${z.slice(0, 10) === s.day ? '' : day(z) + ', '}${time(z)}` : ''}${place(s.tz)}</span>
     <span class="tag">${store.isEdited(state, s.id) ? 'Edited' : ''}</span></button></li>`;
 }
@@ -91,32 +72,54 @@ const installed = () => navigator.standalone || matchMedia('(display-mode: stand
 const INSTALL = `<div class="install"><h2>Add this to your home screen before you clock in</h2>
   <p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu, then tap Add to Home screen.'}
   Always open it from there, or your hours could be lost.</p></div>`;
-function drawElapsed() {
-  const el = $('.elapsed', app), open = state && store.openShift(state);
-  if (!el || !open) return;
-  const m = Math.max(0, Math.floor((Date.now() - open.start) / 60000));
-  el.innerHTML = `${Math.floor(m / 60)}<small>h</small>${m % 60}<small>min</small>`;
+const big = m => `${Math.floor(m / 60)}<small>h</small>${m % 60}<small>min</small>`;
+const FACE = `<svg class="face" viewBox="-60 -60 120 120" role="img" aria-label="Clock">
+  <circle class="rim" r="56"/><circle class="worked" r="45" pathLength="720" stroke-dasharray="0 720"/>
+  ${Array.from({ length: 12 }, (_, i) => `<path class="tick" d="M0 -${i % 3 ? 48 : 45}V-51" transform="rotate(${i * 30})"/>`).join('')}
+  <path class="hour" d="M0 6V-25"/><path class="minute" d="M0 8V-38"/><path class="second" d="M0 10V-42"/><circle class="pin" r="3.5"/></svg>`;
+function tick() {
+  if (!state || !$('.face', app)) return;
+  const now = Date.now(), local = toLocal(now, zone()), open = store.openShift(state);
+  const past = l => (Number(l.slice(11, 13)) % 12) * 60 + Number(l.slice(14, 16)); // minutes round the dial
+  const seconds = Math.floor(now / 1000) % 60, turn = (sel, deg) => $(sel, app).setAttribute('transform', `rotate(${deg})`);
+  turn('.hour', past(local) / 2);
+  turn('.minute', (past(local) % 60) * 6 + seconds / 10);
+  turn('.second', seconds * 6);
+  // The band round the dial is the shift you're on, from when you started until now.
+  const length = open ? Math.min(720, Math.max(0, (now - open.start) / 60000)) : 0;
+  $('.worked', app).setAttribute('stroke-dasharray', `${length} 720`);
+  if (open) turn('.worked', past(toLocal(open.start, zone())) / 2 - 90);
+
+  if (today() !== drawnDay) { if (!busy()) render(); return; } // midnight passed
+  const days = store.days(state, now);
+  const top = open && open.day !== drawnDay ? open.day : drawnDay; // still on last night's shift
+  $('.total', app).innerHTML = big(days.find(d => d.day === top)?.minutes ?? 0);
+  app.querySelectorAll('[data-day]').forEach(el => { el.textContent = hours(days.find(d => d.day === el.dataset.day)?.minutes ?? 0); });
 }
-function clock() {
-  const open = store.openShift(state), [from, to] = weekDates(), shifts = store.shiftsBetween(state, from, to);
-  const start = open && toLocal(open.start, open.tz);
-  app.innerHTML = `${bar()}
-    <section class="punch ${open ? 'on' : ''}"><div>
-      <h1>${open ? `On the clock since ${open.day === toLocal(Date.now(), open.tz).slice(0, 10) ? '' : day(start) + ', '}${time(start)}` : 'You’re off the clock'}</h1>
-      ${open ? '<p class="elapsed"></p>' : ''}
+function render() {
+  stopDictating();
+  drawnDay = today();
+  const open = store.openShift(state), days = store.days(state, Date.now()), shown = days.slice(0, showDays);
+  const start = open && toLocal(open.start, open.tz), overnight = open && open.day !== drawnDay;
+  const yesterday = iso(new Date(Date.parse(drawnDay) - 86400000));
+  const dayName = d => d === drawnDay ? 'Today' : d === yesterday ? 'Yesterday' : day(d);
+  document.querySelector('meta[name="theme-color"]').content = open ? '#ffc913' : '#dbe4ea';
+  app.innerHTML = `<section class="punch ${open ? 'on' : ''}"><div>
+      <div class="now-panel">${FACE}<div><h1>${overnight ? dayName(open.day) : 'Today'}</h1><p class="total"></p>
+        <p>${open ? `On since ${overnight ? day(start) + ', ' : ''}${time(start)}` : 'Off the clock'}</p></div></div>
       ${titleBox(open ? open.title : draft, open ? 'Shift title' : 'Title for this shift (optional)')}
       <button class="press">${open ? 'Clock out' : 'Clock in'}</button>
       ${open && Date.now() - open.start > 14 * 3600000 ? '<div class="forgot"><p>That’s a long shift. Did you forget to clock out?</p><button class="btn" data-forgot>Set the time I finished</button></div>' : ''}
     </div></section>
-    <main>${installed() ? '' : INSTALL}<div class="week"><button data-week="-1" aria-label="Previous week">‹</button>
-      <div><h2>${weekName()}</h2><p>${hours(shifts.reduce((t, s) => t + store.minutes(s), 0))}</p></div>
-      <button data-week="1" aria-label="Next week" ${week === 0 ? 'disabled' : ''}>›</button></div>
-      <ul class="rows">${shifts.map(shiftRow).join('') || '<li class="empty">No shifts this week. Clock in, or add one you missed.</li>'}</ul>
-      ${shifts.length ? '<p class="hint">Tap a shift to change its title or hours.</p>' : ''}
+    <main>${installed() ? '' : INSTALL}
+      ${shown.map(d => `<section class="day"><header><h2>${dayName(d.day)}</h2><p data-day="${d.day}"></p></header>
+        <ul class="rows">${d.shifts.map(shiftRow).join('')}</ul></section>`).join('') || '<p class="rows empty">No shifts yet. Clock in, or add one you missed.</p>'}
+      ${days.length > showDays ? '<button class="btn" data-older>Show older days</button>' : ''}
+      ${days.length ? '<p class="hint">Tap a shift to change its title or hours.</p>' : ''}
       <div class="actions"><button class="btn" data-add>Add a missed shift</button></div>
-      <p class="hint">Hours are kept only on this phone. Clearing your browser’s data erases them, and private tabs don’t keep them.</p></main>`;
-  drawElapsed();
-  wireBar();
+      <footer><p class="hint">Hours are kept only on this phone. Clearing your browser’s data erases them, and private tabs don’t keep them.</p>
+        <button class="link" data-log>See edit log${state.log.length ? ` (${state.log.length})` : ''}</button></footer></main>`;
+  tick();
   const input = wireTitle($('.punch', app), title => {
     if (!open) { draft = title; return; }
     change(s => store.setTitle(s, open.id, title)).then(s => {
@@ -138,14 +141,14 @@ function clock() {
         if (open) { store.setTitle(s, open.id, title); store.clockOut(s, now); } else store.clockIn(s, { title, tz }, now);
       });
     } catch (e) { state = await read(); render(); throw e; } // another tab may have punched; show the real state
-    draft = ''; week = 0; lastPunch = Date.now();
+    draft = ''; lastPunch = Date.now();
     render();
     say(open ? 'Clocked out' : 'Clocked in');
     navigator.storage?.persist?.(); // ask the phone not to clear the hours when space is low
   });
-  const go = n => () => { week = Math.min(0, week + n); render(); };
-  $('[data-week="-1"]', app).onclick = go(-1);
-  $('[data-week="1"]', app).onclick = go(1);
+  const older = $('[data-older]', app);
+  if (older) older.onclick = () => { showDays += 14; render(); };
+  $('[data-log]', app).onclick = editLog;
   $('[data-add]', app).onclick = () => edit(null);
   const forgot = $('[data-forgot]', app);
   if (forgot) forgot.onclick = () => edit(open);
@@ -164,6 +167,8 @@ function openSheet(html) {
 // The page behind has its own title box, so empty the sheet once it closes.
 sheet.addEventListener('close', () => { stopDictating(); sheet.innerHTML = ''; });
 
+// Make sure the day just added or changed is in the list, however old it is.
+function reveal(s, date) { showDays = Math.max(showDays, store.days(s, Date.now()).findIndex(d => d.day === date) + 1); }
 function edit(s) {
   const tz = s?.tz ?? zone(), going = s && s.end === null;
   openSheet(`<form><h2>${s ? 'Change shift' : 'Add a missed shift'}</h2>
@@ -185,8 +190,8 @@ function edit(s) {
       if (!f.reason.trim()) throw new Error('Enter a reason for removing this shift.');
       if (!confirm('Remove this shift from your hours? The edit log will keep a record of it.')) return;
       await save(x => store.removeShift(x, s.id, f.reason, Date.now()));
-    } else if (s) await save(x => { store.editShift(x, s.id, f, Date.now()); goToWeekOf(f.start.slice(0, 10)); });
-    else await save(x => { store.addShift(x, f, tz, Date.now()); goToWeekOf(f.start.slice(0, 10)); });
+    } else if (s) await save(x => { store.editShift(x, s.id, f, Date.now()); reveal(x, f.start.slice(0, 10)); });
+    else await save(x => { store.addShift(x, f, tz, Date.now()); reveal(x, f.start.slice(0, 10)); });
     sheet.close();
     say(action === 'remove' ? 'Shift removed' : s ? 'Shift saved' : 'Shift added');
   });
@@ -204,11 +209,10 @@ function editLog() {
       ${l.tz === zone() ? '' : `<dt>Time zone</dt><dd>${esc(l.tz.replaceAll('_', ' '))}</dd>`}
       <dt>Reason</dt><dd>${esc(l.reason)}</dd></dl></li>`;
   });
-  app.innerHTML = `${bar()}<main><ul class="rows">${entries.join('') || '<li class="empty">No edits yet. Any change to recorded hours will show here.</li>'}</ul></main>`;
-  wireBar();
+  openSheet(`<div class="log"><header><h2>Edit log</h2><button class="btn" data-close autofocus>Close</button></header>
+    <ul>${entries.join('') || '<li class="empty">No edits yet. Any change to recorded hours will show here.</li>'}</ul></div>`);
 }
 
-const render = () => { stopDictating(); return view === 'log' ? editLog() : clock(); };
 async function start() {
   try { state = await read(); render(); }
   catch (e) {
@@ -216,10 +220,11 @@ async function start() {
     $('button', app).onclick = start;
   }
 }
-setInterval(drawElapsed, 5000);
+const busy = () => sheet.open || isDictating() || document.activeElement?.id === 'title';
+setInterval(tick, 1000);
 // Phones keep the page alive in the background, so refresh when it comes back into view.
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || !state || sheet.open || isDictating() || document.activeElement?.id === 'title') return;
+  if (document.hidden || !state || busy()) return;
   start();
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

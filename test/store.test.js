@@ -30,7 +30,7 @@ test('hours need a reason and are logged; titles are free to change', () => {
   store.removeShift(s, 1, 'Wrong day', now);
   assert.deepEqual(s.log.map(l => l.action), ['changed', 'added', 'removed']);
   assert.deepEqual(s.log[0].before, { start: at('2026-12-21T09:00'), end: at('2026-12-21T17:00') });
-  assert.equal(store.shiftsBetween(s, '2026-12-21', '2026-12-27').length, 0);
+  assert.deepEqual(store.days(s, now).map(d => [d.day, d.minutes]), [['2026-12-20', 120]]);
 });
 test('impossible hours are rejected', () => {
   const s = worked('2026-12-22T09:00', '2026-12-22T17:00'), now = at('2026-12-23T12:00');
@@ -47,6 +47,14 @@ test('a phone clock that was moved back cannot create overlapping shifts', () =>
   assert.throws(() => store.clockIn(s, { tz: TZ }, at('2026-12-21T12:00')), /date and time/);
   store.clockIn(s, { tz: TZ }, at('2026-12-21T18:00'));
   assert.throws(() => store.clockOut(s, at('2026-12-21T17:30')), /date and time/);
+});
+test('daily totals add up shifts, count a running one, and keep overnight work on its start day', () => {
+  const s = worked('2026-12-21T09:00', '2026-12-21T12:00');
+  store.clockIn(s, { tz: TZ }, at('2026-12-21T22:00'));
+  assert.equal(store.days(s, at('2026-12-21T22:45'))[0].minutes, 225);
+  store.clockOut(s, at('2026-12-22T02:00'));
+  store.clockIn(s, { tz: TZ }, at('2026-12-22T09:00'));
+  assert.deepEqual(store.days(s, at('2026-12-22T09:30')).map(d => [d.day, d.minutes]), [['2026-12-22', 30], ['2026-12-21', 420]]);
 });
 test('time zones and daylight saving', () => {
   assert.equal(at('2026-04-05T06:00') - at('2026-04-04T22:00'), 9 * HOUR);
@@ -87,12 +95,9 @@ test('a simulated year for 40 workers matches a separate tally', t => {
       if (rnd() < .05) { store.removeShift(s, id, 'r', now); truth.delete(id); logged++; }
     }
     const sum = [...truth.values()].reduce((a, b) => a + b, 0);
-    const shown = store.shiftsBetween(s, '0000', '9999');
+    const shown = store.days(s, now).reverse().flatMap(d => d.shifts);
     assert.equal(shown.reduce((n, x) => n + store.minutes(x), 0), sum);
-    let weekly = 0; // weeks must add up to the same total, with nothing lost at the edges
-    for (let d = Date.parse('2025-12-29'); d < stop + 7 * 24 * HOUR; d += 7 * 24 * HOUR)
-      weekly += store.shiftsBetween(s, new Date(d).toISOString().slice(0, 10), new Date(d + 6 * 24 * HOUR).toISOString().slice(0, 10)).reduce((n, x) => n + store.minutes(x), 0);
-    assert.equal(weekly, sum);
+    assert.equal(store.days(s, now).reduce((n, d) => n + d.minutes, 0), sum); // days add up to the same total
     assert.equal(s.log.length, logged);
     shown.forEach((x, i) => i && assert.ok(shown[i - 1].end <= x.start, 'overlap'));
     count += shown.length; total += sum; edits += logged;

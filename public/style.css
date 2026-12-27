@@ -22,21 +22,22 @@ button:disabled { cursor: progress; opacity: .6; }
 :focus-visible { outline: 3px solid #1769d2; outline-offset: 3px; }
 .loading { padding: 40vh 0; text-align: center; color: var(--muted); }
 
-/* top bar */
-.bar { background: var(--navy); color: var(--white); padding: env(safe-area-inset-top) 1rem 0; }
-.bar > div { max-width: 44rem; margin: auto; display: flex; align-items: center; gap: 1.25rem; }
-.bar button { background: none; border: 0; border-bottom: 4px solid transparent; padding: .9rem 0 .7rem; color: #c3d0da; }
-.bar button[aria-current] { color: var(--white); font-weight: 700; border-color: var(--hivis); }
-.bar .out { margin-left: auto; }
-.bar :focus-visible { outline-color: var(--hivis); }
-
 /* the punch: the screen itself goes hi-vis while you are on the clock */
-.punch { padding: 2.25rem 1rem 2rem; border-bottom: 12px solid var(--reflective); transition: background-color .35s; }
+.punch { padding: calc(1.5rem + env(safe-area-inset-top)) 1rem 1.75rem; border-bottom: 12px solid var(--reflective); transition: background-color .35s; }
 .punch.on { background: var(--hivis); }
 .punch > div { max-width: 26rem; margin: auto; }
-.punch h1 { font-size: 1.25rem; font-weight: 600; }
-.punch .elapsed { font-size: clamp(3rem, 17vw, 5rem); line-height: 1.05; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; margin: .15rem 0 1.5rem; }
-.punch .elapsed small { font-size: .4em; letter-spacing: 0; font-weight: 700; margin-right: .3em; }
+.now-panel { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1.25rem; }
+.now-panel h1 { font-size: 1.15rem; font-weight: 600; }
+.now-panel .total { font-size: clamp(2.1rem, 11vw, 3.1rem); line-height: 1.1; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.now-panel .total small { font-size: .45em; letter-spacing: 0; font-weight: 700; margin-right: .25em; }
+.face { flex: none; width: clamp(7.5rem, 38vw, 10.5rem); fill: none; stroke: var(--navy); stroke-linecap: round; }
+.face .rim { fill: var(--white); stroke-width: 5; }
+.face .worked { stroke: var(--hivis); stroke-width: 12; stroke-linecap: butt; }
+.face .tick { stroke-width: 2.5; }
+.face .hour { stroke-width: 6; }
+.face .minute { stroke-width: 4; }
+.face .second { stroke: var(--red); stroke-width: 1.5; }
+.face .pin { fill: var(--navy); stroke: none; }
 .punch .press { width: 100%; min-height: 7.5rem; border: 0; border-radius: 1.25rem; font-size: 2rem; font-weight: 800; background: var(--navy); color: var(--white); }
 .punch .title { margin-bottom: 1.25rem; }
 .punch.on .press { color: var(--hivis); }
@@ -44,13 +45,17 @@ button:disabled { cursor: progress; opacity: .6; }
 .punch .forgot { margin-top: 1rem; }
 
 main { max-width: 44rem; margin: auto; padding: 1.5rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
-.week { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
-.week div { flex: 1; text-align: center; }
-.week h2 { font-size: 1.15rem; }
-.week p { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
-.week button { width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: var(--white); font-size: 1.4rem; line-height: 1; }
-.week button:disabled { visibility: hidden; }
-
+.day header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0 1rem .4rem; }
+.day h2 { font-size: 1.15rem; }
+.day header p { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.day + .day { margin-top: 1.5rem; }
+footer { margin-top: 2rem; }
+.link { background: none; border: 0; padding: .75rem 0; min-height: 3rem; text-decoration: underline; text-underline-offset: .2em; }
+.log header:first-child { display: flex; justify-content: space-between; align-items: center; }
+.log .entry { padding: 1rem 0; border-top: 1px solid var(--steel); }
+.log .entry:first-child { border: 0; }
+.log .entry header:first-child { display: block; }
+.log .empty { padding: 1rem 0; }
 .install { background: var(--white); border-left: 6px solid var(--hivis); padding: 1rem; margin-bottom: 1.5rem; }
 .install h2 { font-size: 1.1rem; line-height: 1.3; margin-bottom: .25rem; }
 .rows { background: var(--white); border-radius: .5rem; margin-bottom: 1rem; }
@@ -59,7 +64,6 @@ main { max-width: 44rem; margin: auto; padding: 1.5rem 1rem calc(3rem + env(safe
 .row strong { font-weight: 700; }
 .row .amount { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .row .sub { color: var(--muted); font-size: .92rem; }
-.row .what { grid-column: 1 / -1; }
 .row .tag { justify-self: end; font-size: .92rem; }
 .on-now { color: var(--navy); background: var(--hivis); padding: 0 .45rem; border-radius: .25rem; font-weight: 700; }
 .empty { padding: 1.25rem 1rem; color: var(--muted); }
@@ -103,4 +107,4 @@ dialog h2 { font-size: 1.35rem; line-height: 1.2; }
 #notice { position: fixed; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 26rem; margin: auto; padding: .9rem 1rem; border-radius: .5rem; background: var(--navy); color: var(--white); font-weight: 600; }
 #notice:empty { display: none; }
 #notice.bad { background: var(--red); }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .face .second { display: none; } * { transition: none !important; } }

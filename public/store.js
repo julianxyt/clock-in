@@ -12,8 +12,19 @@ const find = (state, id) => state.shifts.find(s => s.id === id && !s.removed) ??
 
 export const openShift = state => state.shifts.find(s => s.end === null && !s.removed) ?? null;
 export const minutes = s => s.end === null ? 0 : (s.end - s.start) / MINUTE;
-export const shiftsBetween = (state, from, to) => state.shifts
-  .filter(s => !s.removed && s.day >= from && s.day <= to).sort((a, b) => a.start - b.start);
+// A running shift counts up to now.
+const soFar = (s, now) => ((s.end ?? Math.max(s.start, floorMinute(now))) - s.start) / MINUTE;
+// Newest day first. A shift past midnight belongs to the day it started.
+export function days(state, now) {
+  const map = new Map();
+  for (const s of state.shifts.filter(x => !x.removed).sort((a, b) => a.start - b.start)) {
+    const d = map.get(s.day) ?? { day: s.day, minutes: 0, shifts: [] };
+    d.minutes += soFar(s, now);
+    d.shifts.push(s);
+    map.set(s.day, d);
+  }
+  return [...map.values()].sort((a, b) => a.day < b.day ? 1 : -1);
+}
 export const isEdited = (state, id) => state.log.some(l => l.shiftId === id);
 
 export function clockIn(state, { title, tz }, now) {

@@ -1,6 +1,6 @@
 // Saves the app on the phone so it opens with no signal. "npm run stamp" updates VERSION,
 // which is how phones learn that there is a new version.
-const VERSION = 'd398f45538ae';
+const VERSION = '91f4ba5b63d4';
 const FILES = ['./', 'app.js', 'store.js', 'storage.js', 'dictate.js', 'time.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CACHE = 'clock-' + VERSION;
 
