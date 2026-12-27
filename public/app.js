@@ -50,6 +50,11 @@ function weekDates() {
   const end = new Date(d); end.setUTCDate(end.getUTCDate() + 6);
   return [iso(d), iso(end)];
 }
+// Show the week a shift belongs to, so one added for last week doesn't seem to vanish.
+function goToWeekOf(date) {
+  week = 0;
+  week = Math.min(0, Math.floor((Date.parse(date) - Date.parse(weekDates()[0])) / (7 * 86400000)));
+}
 const weekName = () => week === 0 ? 'This week' : week === -1 ? 'Last week'
   : weekDates().map(d => fmt(d, { day: 'numeric', month: 'short' })).join(' to ');
 
@@ -181,8 +186,8 @@ function edit(s) {
       if (!f.reason.trim()) throw new Error('Enter a reason for removing this shift.');
       if (!confirm('Remove this shift from your hours? The edit log will keep a record of it.')) return;
       await save(x => store.removeShift(x, s.id, f.reason, Date.now()));
-    } else if (s) await save(x => store.editShift(x, s.id, f, Date.now()));
-    else await save(x => store.addShift(x, f, tz, Date.now()));
+    } else if (s) await save(x => { store.editShift(x, s.id, f, Date.now()); goToWeekOf(f.start.slice(0, 10)); });
+    else await save(x => { store.addShift(x, f, tz, Date.now()); goToWeekOf(f.start.slice(0, 10)); });
     sheet.close();
     say(action === 'remove' ? 'Shift removed' : s ? 'Shift saved' : 'Shift added');
   });
