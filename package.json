@@ -1,0 +1,10 @@
+{
+  "name": "clock-in",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "stamp": "node stamp.js",
+    "test": "node --test"
+  }
+}
