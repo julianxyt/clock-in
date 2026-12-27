@@ -113,8 +113,8 @@ function clock() {
       <button data-week="1" aria-label="Next week" ${week === 0 ? 'disabled' : ''}>›</button></div>
       <ul class="rows">${shifts.map(shiftRow).join('') || '<li class="empty">No shifts this week. Clock in, or add one you missed.</li>'}</ul>
       ${shifts.length ? '<p class="hint">Tap a shift to change its title or hours.</p>' : ''}
-      <div class="actions"><button class="btn main" data-send>Send these hours</button><button class="btn" data-add>Add a missed shift</button></div>
-      <p class="hint">Hours are kept only on this phone. Send them each week so there’s a copy.</p></main>`;
+      <div class="actions"><button class="btn" data-add>Add a missed shift</button></div>
+      <p class="hint">Hours are kept only on this phone. Clearing your browser’s data erases them, and private tabs don’t keep them.</p></main>`;
   drawElapsed();
   wireBar();
   const input = wireTitle($('.punch', app), title => {
@@ -147,7 +147,6 @@ function clock() {
   $('[data-week="-1"]', app).onclick = go(-1);
   $('[data-week="1"]', app).onclick = go(1);
   $('[data-add]', app).onclick = () => edit(null);
-  $('[data-send]', app).onclick = send;
   const forgot = $('[data-forgot]', app);
   if (forgot) forgot.onclick = () => edit(open);
   const wireRows = () => app.querySelectorAll('[data-shift]').forEach(b => {
@@ -174,7 +173,7 @@ function edit(s) {
     ${going ? '<p class="hint">Leave this empty if you’re still working.</p>' : ''}
     ${tz === zone() ? '' : `<p class="hint">Times are in ${esc(tz.replaceAll('_', ' '))}, where you clocked in.</p>`}
     <label>${s ? 'Reason, if you change the hours' : 'Reason'}<textarea name="reason" rows="2" maxlength="300" ${s ? '' : 'required'}></textarea></label>
-    <p class="hint">Changes to hours go in the edit log with the original times, and are included when you send your hours.</p>
+    <p class="hint">Changes to hours go in the edit log with the original times.</p>
     <p class="error" role="alert"></p>
     <div class="actions"><button class="btn main" value="save">${s ? 'Save shift' : 'Add shift'}</button>
       <button type="button" class="btn" data-close>Cancel</button>
@@ -190,34 +189,6 @@ function edit(s) {
     else await save(x => { store.addShift(x, f, tz, Date.now()); goToWeekOf(f.start.slice(0, 10)); });
     sheet.close();
     say(action === 'remove' ? 'Shift removed' : s ? 'Shift saved' : 'Shift added');
-  });
-}
-
-function send() {
-  const [from, to] = weekDates();
-  openSheet(`<form><h2>Send hours: ${weekName().toLowerCase()}</h2>
-    <label>Your name<input name="name" maxlength="80" autocomplete="name" value="${esc(state.name)}" required></label>
-    <p class="hint">This makes a spreadsheet of the week, including titles and every edit. Choose who gets it, such as your manager, by message or email.</p>
-    <p class="error" role="alert"></p>
-    <div class="actions"><button class="btn main">Send hours</button><button type="button" class="btn" data-close>Cancel</button></div></form>`);
-  onSubmit($('form', sheet), async f => {
-    const name = f.name.trim();
-    if (!name) throw new Error('Enter your name.');
-    const next = { ...state, name };
-    const slug = name.normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'worker';
-    const file = new File([store.toCsv(next, from, to)], `hours-${slug}-${from}.csv`, { type: 'text/csv' });
-    if (name !== state.name) await save(s => { s.name = name; });
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: `Hours for ${name}, week of ${from}` }); }
-      catch (e) { if (e.name === 'AbortError') return; throw new Error('Couldn’t open the share menu. Try again.'); }
-      sheet.close();
-    } else {
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      sheet.close();
-      say('Hours saved to your downloads. Attach that file to a message.');
-    }
   });
 }
 

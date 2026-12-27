@@ -48,14 +48,6 @@ test('a phone clock that was moved back cannot create overlapping shifts', () =>
   store.clockIn(s, { tz: TZ }, at('2026-12-21T18:00'));
   assert.throws(() => store.clockOut(s, at('2026-12-21T17:30')), /date and time/);
 });
-test('the spreadsheet shows titles, edits and removed shifts, and defuses formulas', () => {
-  const s = worked('2026-12-21T09:00', '2026-12-21T10:30');
-  s.name = 'Sam'; s.shifts[0].title = '=HYPERLINK("x")';
-  store.removeShift(s, 1, 'Twice', at('2026-12-21T11:00'));
-  const csv = store.toCsv(s, '2026-12-21', '2026-12-27');
-  assert.match(csv, /"'=HYPERLINK\(""x""\)","2026-12-21 09:00","2026-12-21 10:30","0","0.00","Removed"/);
-  assert.match(csv, /Removed on 2026-12-21 11:00, was 2026-12-21 09:00 to 2026-12-21 10:30. Reason: Twice/);
-});
 test('time zones and daylight saving', () => {
   assert.equal(at('2026-04-05T06:00') - at('2026-04-04T22:00'), 9 * HOUR);
   assert.equal(at('2026-10-04T06:00') - at('2026-10-03T22:00'), 7 * HOUR);
@@ -101,8 +93,6 @@ test('a simulated year for 40 workers matches a separate tally', t => {
     for (let d = Date.parse('2025-12-29'); d < stop + 7 * 24 * HOUR; d += 7 * 24 * HOUR)
       weekly += store.shiftsBetween(s, new Date(d).toISOString().slice(0, 10), new Date(d + 6 * 24 * HOUR).toISOString().slice(0, 10)).reduce((n, x) => n + store.minutes(x), 0);
     assert.equal(weekly, sum);
-    const rows = store.toCsv(s, '0000', '9999').trim().split('\r\n').slice(1);
-    assert.equal(rows.reduce((n, r) => n + Number(r.split('","')[5]), 0), sum);
     assert.equal(s.log.length, logged);
     shown.forEach((x, i) => i && assert.ok(shown[i - 1].end <= x.start, 'overlap'));
     count += shown.length; total += sum; edits += logged;

@@ -3,7 +3,7 @@ import { MINUTE, floorMinute, toLocal, fromLocal } from './time.js';
 
 export const MAX_SHIFT = 24 * 60 * MINUTE;
 export const TITLE_MAX = 100;
-export const emptyState = () => ({ name: '', nextId: 1, shifts: [], log: [] });
+export const emptyState = () => ({ nextId: 1, shifts: [], log: [] });
 
 const fail = message => { throw new Error(message); };
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -71,25 +71,4 @@ export function removeShift(state, id, reason, now) {
   const s = find(state, id);
   log(state, now, s, 'removed', times(s), null, cleanReason(reason));
   s.removed = true;
-}
-
-// The file a worker sends in: one row per shift, with every edit written out beside it.
-export function toCsv(state, from, to) {
-  const cell = v => {
-    let s = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheets running it as a formula
-    return `"${s.replaceAll('"', '""')}"`;
-  };
-  const show = (ms, tz) => toLocal(ms, tz).replace('T', ' ');
-  const range = (t, tz) => `${show(t.start, tz)} to ${t.end === null ? 'still going' : show(t.end, tz)}`;
-  const describe = l => `${l.action[0].toUpperCase()}${l.action.slice(1)} on ${show(l.at, l.tz)}` +
-    `${l.before ? `, was ${range(l.before, l.tz)}` : ''}${l.after ? `, now ${range(l.after, l.tz)}` : ''}. Reason: ${l.reason}`;
-  const rows = state.shifts.filter(s => s.day >= from && s.day <= to).sort((a, b) => a.start - b.start).map(s => {
-    const m = s.removed ? 0 : minutes(s);
-    return [state.name, s.day, s.title, show(s.start, s.tz), s.end === null ? '' : show(s.end, s.tz), m, (m / 60).toFixed(2),
-      s.removed ? 'Removed' : s.end === null ? 'Still clocked in' : 'Finished', s.tz,
-      state.log.filter(l => l.shiftId === s.id).map(describe).join(' | ')];
-  });
-  return '﻿' + [['Worker', 'Date', 'Title', 'Start', 'Finish', 'Minutes', 'Hours', 'Status', 'Time zone', 'Edits'], ...rows]
-    .map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

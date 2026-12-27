@@ -6,12 +6,11 @@ It opens and works with no signal once it has been installed.
 - Clock in and out with one button, and see hours and minutes for each week.
 - Give a shift a title by typing or tapping the mic.
 - Fix a shift, add a missed one or remove one. Changing hours needs a reason and goes in the edit log.
-- **Send these hours** makes a spreadsheet of the week, with titles and every edit, and opens the phone's share menu.
 
 ## Good to know
 
-- Nobody else can see the hours until the worker sends them.
-- If the phone is lost or its browser data is cleared, anything not sent is gone.
+- Nobody else can see the hours. Workers report them to their manager each day.
+- If the phone is lost or its browser data is cleared, the hours are gone. Private or incognito tabs don't keep them.
 - Times come from the phone's clock. The edit log can't be changed in the app, but someone technical could alter data on
   their own phone. If that matters, this app isn't enough on its own.
 - Unpaid breaks are not deducted, so clock out for them.
