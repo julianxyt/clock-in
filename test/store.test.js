@@ -32,6 +32,14 @@ test('hours need a reason and are logged; titles are free to change', () => {
   assert.deepEqual(s.log[0].before, { start: at('2026-12-21T09:00'), end: at('2026-12-21T17:00') });
   assert.deepEqual(store.days(s, now).map(d => [d.day, d.minutes]), [['2026-12-20', 120]]);
 });
+test('removing needs no typing, and clearing wipes everything', () => {
+  const s = worked('2026-12-21T09:00', '2026-12-21T17:00');
+  store.removeShift(s, 1, '', at('2026-12-21T18:00'));
+  assert.equal(s.log[0].reason, 'Test');
+  store.clockIn(s, { tz: TZ }, at('2026-12-21T19:00'));
+  store.clearAll(s);
+  assert.deepEqual(s, { nextId: 3, shifts: [], log: [] });
+});
 test('impossible hours are rejected', () => {
   const s = worked('2026-12-22T09:00', '2026-12-22T17:00'), now = at('2026-12-23T12:00');
   const add = (start, end) => store.addShift(s, { start, end, reason: 'x' }, TZ, now);

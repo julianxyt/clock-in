@@ -80,6 +80,8 @@ export function editShift(state, id, input, now) {
 }
 export function removeShift(state, id, reason, now) {
   const s = find(state, id);
-  log(state, now, s, 'removed', times(s), null, cleanReason(reason));
+  log(state, now, s, 'removed', times(s), null, clean(reason, 300) || 'Test');
   s.removed = true;
 }
+// Wipes the shifts and the edit log. Ids carry on, so a tab left open can't touch the wrong shift.
+export function clearAll(state) { Object.assign(state, emptyState(), { nextId: state.nextId }); }

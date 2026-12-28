@@ -105,8 +105,9 @@ function render() {
   const dayName = d => d === drawnDay ? 'Today' : d === yesterday ? 'Yesterday' : day(d);
   document.querySelector('meta[name="theme-color"]').content = open ? '#ffc913' : '#dbe4ea';
   app.innerHTML = `<section class="punch ${open ? 'on' : ''}"><div>
-      <div class="now-panel">${FACE}<div><h1>${overnight ? dayName(open.day) : 'Today'}</h1><p class="total"></p>
-        <p>${open ? `On since ${overnight ? day(start) + ', ' : ''}${time(start)}` : 'Off the clock'}</p></div></div>
+      <div class="now-panel"><div><h1>${overnight ? dayName(open.day) : 'Today'}</h1>
+        <p>${open ? `On since ${overnight ? day(start) + ', ' : ''}${time(start)}` : 'Off the clock'}</p></div>${FACE}</div>
+      <p class="total"></p>
       ${titleBox(open ? open.title : draft, open ? 'Shift title' : 'Title for this shift (optional)')}
       <button class="press">${open ? 'Clock out' : 'Clock in'}</button>
       ${open && Date.now() - open.start > 14 * 3600000 ? '<div class="forgot"><p>That’s a long shift. Did you forget to clock out?</p><button class="btn" data-forgot>Set the time I finished</button></div>' : ''}
@@ -118,7 +119,8 @@ function render() {
       ${days.length ? '<p class="hint">Tap a shift to change its title or hours.</p>' : ''}
       <div class="actions"><button class="btn" data-add>Add a missed shift</button></div>
       <footer><p class="hint">Hours are kept only on this phone. Clearing your browser’s data erases them, and private tabs don’t keep them.</p>
-        <button class="link" data-log>See edit log${state.log.length ? ` (${state.log.length})` : ''}</button></footer></main>`;
+        <button class="link" data-log>See edit log${state.log.length ? ` (${state.log.length})` : ''}</button>
+        ${state.shifts.length ? '<button class="link bad" data-clear>Clear everything</button>' : ''}</footer></main>`;
   tick();
   const input = wireTitle($('.punch', app), title => {
     if (!open) { draft = title; return; }
@@ -149,6 +151,13 @@ function render() {
   const older = $('[data-older]', app);
   if (older) older.onclick = () => { showDays += 14; render(); };
   $('[data-log]', app).onclick = editLog;
+  press($('[data-clear]', app), async () => {
+    if (!confirm(`Clear every shift and the edit log from this phone?${open ? ' You’re on the clock, so this shift goes too.' : ''} This can’t be undone.`)) return;
+    draft = ''; showDays = 14;
+    await save(store.clearAll);
+    scrollTo(0, 0);
+    say('Everything cleared');
+  });
   $('[data-add]', app).onclick = () => edit(null);
   const forgot = $('[data-forgot]', app);
   if (forgot) forgot.onclick = () => edit(open);
@@ -187,7 +196,6 @@ function edit(s) {
   if (mic) dictateInto(mic, input, { done() {}, problem: m => { $('.error', sheet).textContent = m; } });
   onSubmit($('form', sheet), async (f, action) => {
     if (action === 'remove') {
-      if (!f.reason.trim()) throw new Error('Enter a reason for removing this shift.');
       if (!confirm('Remove this shift from your hours? The edit log will keep a record of it.')) return;
       await save(x => store.removeShift(x, s.id, f.reason, Date.now()));
     } else if (s) await save(x => { store.editShift(x, s.id, f, Date.now()); reveal(x, f.start.slice(0, 10)); });
@@ -227,5 +235,12 @@ document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !state || busy()) return;
   start();
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Show a new version as soon as it has downloaded, unless something is being typed.
+if ('serviceWorker' in navigator) {
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && !busy() && !draft) location.reload(); });
+  navigator.serviceWorker.register('sw.js').then(r => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
 start();
