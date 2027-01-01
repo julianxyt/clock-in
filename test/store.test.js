@@ -16,16 +16,14 @@ test('clocking in and out records the minutes and title', () => {
   store.clockIn(s, { tz: TZ }, at('2026-12-21T18:00'));
   assert.throws(() => store.clockIn(s, { tz: TZ }, at('2026-12-21T18:01')), /already clocked in/);
 });
-test('hours need a reason and are logged; titles are free to change', () => {
+test('hour changes are logged without needing a note; title changes are not logged', () => {
   const s = worked('2026-12-21T09:00', '2026-12-21T17:00'), now = at('2026-12-22T09:00');
   const same = { start: '2026-12-21T09:00', end: '2026-12-21T17:00' };
   store.editShift(s, 1, { ...same, title: '  Night   fill ' }, now);
   assert.equal(s.shifts[0].title, 'Night fill');
   assert.equal(s.log.length, 0);
-  const before = structuredClone(s);
-  assert.throws(() => store.editShift(s, 1, { ...same, start: '2026-12-21T08:30', title: 'x' }, now), /reason/);
-  assert.deepEqual(s, before);
-  store.editShift(s, 1, { ...same, start: '2026-12-21T08:30', reason: 'Phone was flat' }, now);
+  store.editShift(s, 1, { ...same, start: '2026-12-21T08:30' }, now);
+  assert.equal(s.log[0].reason, '');
   store.addShift(s, { start: '2026-12-20T10:00', end: '2026-12-20T12:00', reason: 'Forgot' }, TZ, now);
   store.removeShift(s, 1, 'Wrong day', now);
   assert.deepEqual(s.log.map(l => l.action), ['changed', 'added', 'removed']);

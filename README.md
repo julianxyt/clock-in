@@ -5,8 +5,8 @@ It opens and works with no signal once it has been installed.
 
 - Clock in and out with one button, and see a live total for today and a total for each day.
 - Give a shift a title by typing or tapping the mic.
-- Fix a shift, add a missed one or remove one. Changing hours needs a reason and goes in the edit log.
-  Removing a shift is logged as "Test" unless another reason is typed.
+- Fix a shift, add a missed one or remove one. Hour changes go in the edit log, with an optional
+  note. Removing a shift is logged as "Test" unless another note is typed.
 - **Clear everything** wipes all shifts and the edit log from the phone, after one confirmation.
 
 ## Good to know

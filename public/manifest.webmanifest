@@ -1,6 +1,6 @@
 {
-  "name": "Clock",
-  "short_name": "Clock",
+  "name": "Clock in",
+  "short_name": "Clock in",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#dbe4ea",

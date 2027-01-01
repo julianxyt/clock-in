@@ -7,7 +7,7 @@ export const emptyState = () => ({ nextId: 1, shifts: [], log: [] });
 
 const fail = message => { throw new Error(message); };
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-const cleanReason = v => clean(v, 300) || fail('Enter a reason for changing the hours.');
+const cleanReason = v => clean(v, 300);
 const find = (state, id) => state.shifts.find(s => s.id === id && !s.removed) ?? fail('That shift no longer exists.');
 
 export const openShift = state => state.shifts.find(s => s.end === null && !s.removed) ?? null;
@@ -69,7 +69,7 @@ export function addShift(state, input, tz, now) {
   state.shifts.push(shift);
   log(state, now, shift, 'added', null, next, reason);
 }
-// Titles can change freely. Changing the hours needs a reason and is logged.
+// Titles can change freely. Changing the hours is logged, with a note if there is one.
 export function editShift(state, id, input, now) {
   const s = find(state, id), next = checkTimes(state, input, s.tz, now, s);
   if (next.start !== s.start || next.end !== s.end) {
@@ -80,7 +80,7 @@ export function editShift(state, id, input, now) {
 }
 export function removeShift(state, id, reason, now) {
   const s = find(state, id);
-  log(state, now, s, 'removed', times(s), null, clean(reason, 300) || 'Test');
+  log(state, now, s, 'removed', times(s), null, cleanReason(reason) || 'Test');
   s.removed = true;
 }
 // Wipes the shifts and the edit log. Ids carry on, so a tab left open can't touch the wrong shift.

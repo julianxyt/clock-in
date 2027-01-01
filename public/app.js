@@ -61,17 +61,14 @@ function wireTitle(root, changed = () => {}) {
 function shiftRow(s) {
   const a = toLocal(s.start, s.tz), z = s.end === null ? null : toLocal(s.end, s.tz);
   return `<li><button class="row" data-shift="${s.id}">
-    <strong>${esc(s.title) || 'Untitled shift'}</strong><span class="amount">${z ? hours(store.minutes(s)) : '<span class="on-now">On now</span>'}</span>
-    <span class="sub">${time(a)}${z ? ` to ${z.slice(0, 10) === s.day ? '' : day(z) + ', '}${time(z)}` : ''}${place(s.tz)}</span>
-    <span class="tag">${store.isEdited(state, s.id) ? 'Edited' : ''}</span></button></li>`;
+    <strong>${esc(s.title) || 'Shift'}</strong><span class="amount">${z ? hours(store.minutes(s)) : '<span class="on-now">On now</span>'}</span>
+    <svg class="more" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg>
+    <span class="sub">${time(a)}${z ? ` to ${z.slice(0, 10) === s.day ? '' : day(z) + ', '}${time(z)}` : ''}${place(s.tz)}${store.isEdited(state, s.id) ? ' (edited)' : ''}</span></button></li>`;
 }
 
 // ---- clock ----
-// In a browser tab the hours are easier to lose, and on iPhone the home screen app can't see them.
 const installed = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches || !matchMedia('(pointer: coarse)').matches;
-const INSTALL = `<div class="install"><h2>Add this to your home screen before you clock in</h2>
-  <p>${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu, then tap Add to Home screen.'}
-  Always open it from there, or your hours could be lost.</p></div>`;
+
 const big = m => `${Math.floor(m / 60)}<small>h</small>${m % 60}<small>min</small>`;
 const FACE = `<svg class="face" viewBox="-60 -60 120 120" role="img" aria-label="Clock">
   <circle class="rim" r="56"/><circle class="worked" r="45" pathLength="720" stroke-dasharray="0 720"/>
@@ -108,18 +105,16 @@ function render() {
       <div class="now-panel"><div><h1>${overnight ? dayName(open.day) : 'Today'}</h1>
         <p>${open ? `On since ${overnight ? day(start) + ', ' : ''}${time(start)}` : 'Off the clock'}</p></div>${FACE}</div>
       <p class="total"></p>
-      ${titleBox(open ? open.title : draft, open ? 'Shift title' : 'Title for this shift (optional)')}
+      ${titleBox(open ? open.title : draft, open ? 'Shift title' : 'What are you working on?')}
       <button class="press">${open ? 'Clock out' : 'Clock in'}</button>
       ${open && Date.now() - open.start > 14 * 3600000 ? '<div class="forgot"><p>That’s a long shift. Did you forget to clock out?</p><button class="btn" data-forgot>Set the time I finished</button></div>' : ''}
     </div></section>
-    <main>${installed() ? '' : INSTALL}
-      ${shown.map(d => `<section class="day"><header><h2>${dayName(d.day)}</h2><p data-day="${d.day}"></p></header>
-        <ul class="rows">${d.shifts.map(shiftRow).join('')}</ul></section>`).join('') || '<p class="rows empty">No shifts yet. Clock in, or add one you missed.</p>'}
+    <main>${shown.map(d => `<section class="day"><header><h2>${dayName(d.day)}</h2><p data-day="${d.day}"></p></header>
+        <ul class="rows">${d.shifts.map(shiftRow).join('')}</ul></section>`).join('') || '<p class="empty">Your shifts will show here once you clock in.</p>'}
       ${days.length > showDays ? '<button class="btn" data-older>Show older days</button>' : ''}
-      ${days.length ? '<p class="hint">Tap a shift to change its title or hours.</p>' : ''}
       <div class="actions"><button class="btn" data-add>Add a missed shift</button></div>
-      <footer><p class="hint">Hours are kept only on this phone. Clearing your browser’s data erases them, and private tabs don’t keep them.</p>
-        <button class="link" data-log>See edit log${state.log.length ? ` (${state.log.length})` : ''}</button>
+      <footer>${installed() ? '' : '<button class="link" data-install>Add to home screen</button>'}
+        <button class="link" data-log>Edit log${state.log.length ? ` (${state.log.length})` : ''}</button>
         ${state.shifts.length ? '<button class="link bad" data-clear>Clear everything</button>' : ''}</footer></main>`;
   tick();
   const input = wireTitle($('.punch', app), title => {
@@ -151,6 +146,10 @@ function render() {
   const older = $('[data-older]', app);
   if (older) older.onclick = () => { showDays += 14; render(); };
   $('[data-log]', app).onclick = editLog;
+  const install = $('[data-install]', app);
+  if (install) install.onclick = () => openSheet(`<h2>Add to your home screen</h2>
+    <p class="lead">${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'In Chrome, open the menu, then tap Add to Home screen.'} Then open it from there like any other app.</p>
+    <div class="actions"><button class="btn main" data-close>Got it</button></div>`);
   press($('[data-clear]', app), async () => {
     if (!confirm(`Clear every shift and the edit log from this phone?${open ? ' You’re on the clock, so this shift goes too.' : ''} This can’t be undone.`)) return;
     draft = ''; showDays = 14;
@@ -186,8 +185,7 @@ function edit(s) {
     <label>Finished<input type="datetime-local" name="end" value="${s && !going ? toLocal(s.end, tz) : ''}" ${going ? '' : 'required'}></label>
     ${going ? '<p class="hint">Leave this empty if you’re still working.</p>' : ''}
     ${tz === zone() ? '' : `<p class="hint">Times are in ${esc(tz.replaceAll('_', ' '))}, where you clocked in.</p>`}
-    <label>${s ? 'Reason, if you change the hours' : 'Reason'}<textarea name="reason" rows="2" maxlength="300" ${s ? '' : 'required'}></textarea></label>
-    <p class="hint">Changes to hours go in the edit log with the original times.</p>
+    <label>Note (optional)<input name="reason" maxlength="300" autocomplete="off"></label>
     <p class="error" role="alert"></p>
     <div class="actions"><button class="btn main" value="save">${s ? 'Save shift' : 'Add shift'}</button>
       <button type="button" class="btn" data-close>Cancel</button>
@@ -215,7 +213,7 @@ function editLog() {
       ${l.before ? `<div class="was"><dt>Before</dt><dd>${span(l.before, l.tz)}</dd></div>` : ''}
       ${l.after ? `<div class="now"><dt>After</dt><dd>${span(l.after, l.tz)}</dd></div>` : ''}
       ${l.tz === zone() ? '' : `<dt>Time zone</dt><dd>${esc(l.tz.replaceAll('_', ' '))}</dd>`}
-      <dt>Reason</dt><dd>${esc(l.reason)}</dd></dl></li>`;
+      ${l.reason ? `<dt>Note</dt><dd>${esc(l.reason)}</dd>` : ''}</dl></li>`;
   });
   openSheet(`<div class="log"><header><h2>Edit log</h2><button class="btn" data-close autofocus>Close</button></header>
     <ul>${entries.join('') || '<li class="empty">No edits yet. Any change to recorded hours will show here.</li>'}</ul></div>`);
